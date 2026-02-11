@@ -53,8 +53,8 @@ COMPATIBLE_DEVICES = [
     "omx_leader",
     "so100_follower",
     "so100_leader",
-    "so101_follower",
     "so101_leader",
+    "so101_follower",
     "lekiwi",
 ]
 

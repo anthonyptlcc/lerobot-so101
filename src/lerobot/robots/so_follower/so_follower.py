@@ -165,9 +165,10 @@ class SOFollower(Robot):
                 self.bus.write("D_Coefficient", motor, 32)
 
                 if motor == "gripper":
-                    self.bus.write("Max_Torque_Limit", motor, 500)  # 50% of max torque to avoid burnout
-                    self.bus.write("Protection_Current", motor, 250)  # 50% of max current to avoid burnout
-                    self.bus.write("Overload_Torque", motor, 25)  # 25% torque when overloaded
+                    # More tolerant to load: higher limits before overload / protection triggers
+                    self.bus.write("Max_Torque_Limit", motor, 700)  # 70% of max torque
+                    self.bus.write("Protection_Current", motor, 400)  # higher current allowed before protection
+                    self.bus.write("Overload_Torque", motor, 50)  # 50% torque before overload (was 25%)
 
     def setup_motors(self) -> None:
         for motor in reversed(self.bus.motors):

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SO-101 Robot Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --card: #1a1a1f;
+      --border: #2a2a32;
+      --text: #e4e4e7;
+      --muted: #71717a;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 2rem;
+      min-height: 100vh;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      color: var(--text);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      max-width: 480px;
+    }
+    .card h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin: 0 0 0.75rem 0;
+      color: var(--muted);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .status { font-size: 0.9rem; }
+    .status.ok { color: var(--green); }
+    .status.fail { color: var(--red); }
+    button {
+      background: var(--blue);
+      color: white;
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button:hover { filter: brightness(1.1); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.danger { background: var(--red); }
+    .msg { font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>SO-101 Robot Dashboard</h1>
+
+  <div class="card">
+    <h2>1. Attacher les ports USB (WSL)</h2>
+    <p class="msg">Attache les bus USB au WSL. À lancer depuis Windows (usbipd). Bus par défaut : 4-1, 4-2.</p>
+    <button id="btn-attach">Attacher USB (4-1, 4-2)</button>
+    <pre id="attach-result" class="msg" style="margin-top:0.5rem; white-space:pre-wrap;"></pre>
+  </div>
+
+  <div class="card">
+    <h2>2. Vérifier les conditions</h2>
+    <div id="conditions">
+      <div class="row"><span>Follower (/dev/ttyACM0)</span><span id="c-follower" class="status">—</span></div>
+      <div class="row"><span>Leader (/dev/ttyACM1)</span><span id="c-leader" class="status">—</span></div>
+      <div class="row"><span>Conda lerobot</span><span id="c-conda" class="status">—</span></div>
+      <div class="row"><span>Prêt pour téléop</span><span id="c-ready" class="status">—</span></div>
+    </div>
+    <button id="btn-check" style="margin-top:0.75rem">Rafraîchir</button>
+  </div>
+
+  <div class="card">
+    <h2>3. Téléopération</h2>
+    <div class="row">
+      <button id="btn-start">Démarrer téléop</button>
+      <button id="btn-stop" class="danger">Arrêter téléop</button>
+    </div>
+    <p id="teleop-status" class="msg" style="margin-top:0.5rem;">—</p>
+  </div>
+
+  <script>
+    const base = '';
+
+    async function api(path, options = {}) {
+      const r = await fetch(base + path, options);
+      const text = await r.text();
+      try { return JSON.parse(text); } catch { return { message: text }; }
+    }
+
+    function setConditions(data) {
+      document.getElementById('c-follower').textContent = data.follower_ok ? 'OK' : 'Manquant';
+      document.getElementById('c-follower').className = 'status ' + (data.follower_ok ? 'ok' : 'fail');
+      document.getElementById('c-leader').textContent = data.leader_ok ? 'OK' : 'Manquant';
+      document.getElementById('c-leader').className = 'status ' + (data.leader_ok ? 'ok' : 'fail');
+      document.getElementById('c-conda').textContent = data.conda_ok ? (data.conda_message || 'OK') : (data.conda_message || 'Non');
+      document.getElementById('c-conda').className = 'status ' + (data.conda_ok ? 'ok' : 'fail');
+      document.getElementById('c-ready').textContent = data.ready ? 'Oui' : 'Non';
+      document.getElementById('c-ready').className = 'status ' + (data.ready ? 'ok' : 'fail');
+    }
+
+    async function refreshConditions() {
+      const data = await api('/api/conditions');
+      setConditions(data);
+    }
+
+    async function refreshTeleopStatus() {
+      const data = await api('/api/teleop/status');
+      const el = document.getElementById('teleop-status');
+      if (data.running) el.textContent = 'Téléopération en cours (PID ' + data.pid + ')';
+      else el.textContent = 'Aucune téléopération en cours';
+      document.getElementById('btn-start').disabled = data.running;
+      document.getElementById('btn-stop').disabled = !data.running;
+    }
+
+    document.getElementById('btn-attach').onclick = async () => {
+      const res = await api('/api/attach-usb', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ busids: ['4-1', '4-2'] })
+      });
+      const pre = document.getElementById('attach-result');
+      pre.textContent = JSON.stringify(res.results || res, null, 2);
+      await refreshConditions();
+    };
+
+    document.getElementById('btn-check').onclick = refreshConditions;
+
+    document.getElementById('btn-start').onclick = async () => {
+      const res = await api('/api/teleop/start', { method: 'POST' });
+      document.getElementById('teleop-status').textContent = res.message || (res.ok ? 'Démarré' : 'Erreur');
+      if (res.detail) document.getElementById('teleop-status').textContent = res.detail;
+      await refreshTeleopStatus();
+    };
+
+    document.getElementById('btn-stop').onclick = async () => {
+      const res = await api('/api/teleop/stop', { method: 'POST' });
+      document.getElementById('teleop-status').textContent = res.message || 'Arrêté';
+      await refreshTeleopStatus();
+    };
+
+    refreshConditions();
+    refreshTeleopStatus();
+    setInterval(refreshTeleopStatus, 2000);
+  </script>
+</body>
+</html>

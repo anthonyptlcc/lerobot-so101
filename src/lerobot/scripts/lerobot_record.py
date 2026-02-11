@@ -19,7 +19,7 @@ Example:
 
 ```shell
 lerobot-record \
-    --robot.type=so100_follower \
+    --robot.type=so100_leader \
     --robot.port=/dev/tty.usbmodem58760431541 \
     --robot.cameras="{laptop: {type: opencv, index_or_path: 0, width: 640, height: 480, fps: 30}}" \
     --robot.id=black \

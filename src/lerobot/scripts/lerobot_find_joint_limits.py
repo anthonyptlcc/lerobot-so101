@@ -21,7 +21,7 @@ Example:
 
 ```shell
 lerobot-find-joint-limits \
-  --robot.type=so100_follower \
+  --robot.type=so100_leader \
   --robot.port=/dev/tty.usbmodem58760432981 \
   --robot.id=black \
   --teleop.type=so100_leader \
